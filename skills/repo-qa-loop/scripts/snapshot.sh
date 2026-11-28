@@ -7,15 +7,18 @@
 set -eu
 die() { echo "snapshot: $*" >&2; exit 1; }
 [ $# -ge 2 ] || { echo "usage: snapshot.sh QA_DIR TOOL_PATH..." >&2; exit 64; }
-QA=$1; shift
+QA=$(mkdir -p "$1" && cd "$1" && pwd); shift
 G="git --no-optional-locks"
 for p in "$@"; do [ -e "$p" ] || die "no such path in the live tree: $p"; done
-hidden=$($G ls-files -v -- "$@" | grep -E '^[a-zS] ' || true)
+PFX=$(git rev-parse --show-prefix) || die "not inside a git work tree"
+A=(); for p in "$@"; do A+=("$PFX${p%/}"); done; set -- "${A[@]}"
+cd "$(git rev-parse --show-toplevel)"
+lv=$($G ls-files -v -- "$@") || die "cannot list tool files"; hidden=$(printf '%s\n' "$lv" | grep -E '^[a-zS] ' || true)
 [ -z "$hidden" ] || die "files marked skip-worktree/assume-unchanged hide local edits: $hidden"
 [ -z "$($G ls-files -s -- "$@" | awk '$1==160000')" ] || die "submodule inside tool paths: its working state can't be captured"
-nested=$(find "$@" -mindepth 1 -name .git 2>/dev/null | head -1 || true)
+nested=$(find "$@" -mindepth 1 -name .git | head -1) || die "cannot scan tool paths"
 [ -z "$nested" ] || die "nested git repo inside tool paths: ${nested%/.git}"
-ign=$($G ls-files --others --ignored --exclude-standard -- "$@")
+ign=$($G ls-files --others --ignored --exclude-standard -- "$@") || die "cannot list ignored files"
 if [ -n "$ign" ] && [ "${QA_ALLOW_IGNORED:-}" != 1 ]; then
   die "ignored files inside tool paths would be left out of the snapshot:
 $ign
@@ -33,6 +36,6 @@ unset GIT_INDEX_FILE
 TAG="qa-snapshot-$(date +%Y%m%d-%H%M%S)"; n=1
 while git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; do n=$((n+1)); TAG="${TAG%-r*}-r$n"; done
 git tag "$TAG" "$(git commit-tree "$TREE" -p "$BASE" -m 'QA snapshot: files as running')"
-mkdir -p "$QA"; echo "$TAG" > "$QA/snapshot-tag"; printf '%s\n' "$@" > "$QA/tool-paths"
+echo "$TAG" > "$QA/snapshot-tag"; printf '%s\n' "$@" > "$QA/tool-paths"
 echo "snapshot $TAG (parent $BASE). Uncommitted tool files captured:"
 git diff --name-status "$BASE" "$TAG" | sed 's/^/  /'
