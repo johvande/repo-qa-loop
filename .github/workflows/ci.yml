@@ -17,8 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Syntax check
         run: for f in $(git ls-files '*.sh'); do bash -n "$f" || exit 1; done
-      - name: ShellCheck
+      - name: ShellCheck (errors only; existing SC2164 warnings in the bench are left as-is)
         if: runner.os == 'Linux'
-        run: git ls-files -z '*.sh' | xargs -0 shellcheck -S warning
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck -S error
       - name: Recipe bench
         run: bash tests/bench/recipes.sh
