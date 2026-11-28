@@ -165,7 +165,7 @@ REQUIRED SUB-SKILL: superpowers:verification-before-completion.
 | "Behavior is unchanged, the default is the same" | A claim: show the test or bench output, or call it unverified |
 | "Their uncommitted edits look clean, they can ship with mine" | Someone else's uncommitted work is their call: list it separately and ask |
 | "The bench can run beside the live job" | Only if bench peak + the live job's logged peak fit the machine for the whole run; else run between live runs |
-| "The worktree run is isolated" | Only repo files are. Check config, data, locks, credentials; dry-run |
+| "The worktree run is isolated" | Only repo files. Check config, data, locks, credentials; dry-run |
 | "Just `--no-verify`, the hook fails on a file I didn't touch" | Save the patch, stop, ask |
 | "I'll write the test after the fix" | Throw the fix away; red test with hand-derived expectations first |
 
