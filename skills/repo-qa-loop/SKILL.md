@@ -17,7 +17,7 @@ review, and stop at a written "good enough for daily use" bar.
 | **Quality goal** | From the arguments or request. If not given, ask. Never infer it: it defines the bench and the bar. |
 | **Usage context** | Who relies on it and what "bad output" looks like. Infer it during step 0 (README, logs, scheduler, outputs), state it, ask only if you can't. |
 
-Orient read-only first, then ask everything in one message, in plain language.
+Orient read-only first, then ask everything in one plain message.
 
 **Urgent (output needed within hours)?** Drop scope, never safeguards: all of step 0, a mini baseline
 on 2–3 copies of today's inputs, one red-test fix for the most likely cause, and hand the user the
@@ -171,6 +171,6 @@ REQUIRED SUB-SKILL: superpowers:verification-before-completion.
 
 ## Report
 
-Plain language, short, no quotes from private data: what was wrong (evidence), what changed,
+Plain, short, no private data quoted: what was wrong (evidence), what changed,
 before/after numbers, what was deployed with the pre-deploy commit and rollback command, decisions
 only the user can make, what's next.
