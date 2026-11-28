@@ -16,7 +16,9 @@ TAG=$(cat "$QA/snapshot-tag"); P=(); while IFS= read -r l; do [ -n "$l" ] && P+=
 [ ${#P[@]} -gt 0 ] || die "no tool paths recorded in $QA/tool-paths"
 QBSHA=$(git rev-parse -q --verify "$QB^{commit}") || die "no such QA branch: $QB"
 LIVE=$(git symbolic-ref -q --short HEAD) || die "live HEAD is detached"
-TIP=$(git rev-parse HEAD); SNAP=$(git rev-parse "$TAG^{commit}"); BASE=$(git rev-parse "$TAG^")
+TIP=$(git rev-parse HEAD); SNAP=$(git rev-parse "$TAG^{commit}")
+KIND=$(cat "$QA/snapshot-kind" 2>/dev/null || echo captured)
+if [ "$KIND" = head ]; then BASE=none; else BASE=$(git rev-parse "$TAG^"); fi   # head: nothing to commit first
 $G diff --cached --quiet || die "the live index has staged changes; they would be lost"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 if [ "$TIP" = "$BASE" ]; then
@@ -27,7 +29,7 @@ if [ "$TIP" = "$BASE" ]; then
   [ -z "$x" ] || die "new untracked tool files since the snapshot; take a new one"
   PRE=$SNAP
 else
-  PLAN="live branch moved since the snapshot (other commits are kept)"
+  if [ "$TIP" = "$SNAP" ]; then PLAN="live branch unchanged since the snapshot"; else PLAN="live branch moved since the snapshot (other commits are kept)"; fi
   git diff --quiet "$SNAP" "$TIP" -- "${P[@]}" || die "tool files committed on $LIVE since the snapshot differ from it; the running code changed"
   x=$($G status --porcelain -- "${P[@]}") || die "cannot read live status"
   [ -z "$x" ] || die "uncommitted tool edits in the live folder"

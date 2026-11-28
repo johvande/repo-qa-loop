@@ -2,7 +2,7 @@
 # Tag the live tool exactly as it is running, without touching the live branch, index or files.
 # Usage, from the live repo:  bash snapshot.sh QA_DIR TOOL_PATH...
 #   TOOL_PATH: the files and directories the tool consists of (code, config templates), not data,
-#   secrets or user content. Writes QA_DIR/snapshot-tag and QA_DIR/tool-paths for deploy.sh.
+#   secrets or user content. Writes QA_DIR/snapshot-tag, tool-paths and snapshot-kind for deploy.sh.
 #   Set QA_ALLOW_IGNORED=1 only after checking that the ignored files it lists aren't needed to run.
 set -eu
 die() { echo "snapshot: $*" >&2; exit 1; }
@@ -35,7 +35,11 @@ TREE=$(git write-tree)
 unset GIT_INDEX_FILE
 TAG="qa-snapshot-$(date +%Y%m%d-%H%M%S)"; n=1
 while git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; do n=$((n+1)); TAG="${TAG%-r*}-r$n"; done
-git tag "$TAG" "$(git commit-tree "$TREE" -p "$BASE" -m 'QA snapshot: files as running')"
-echo "$TAG" > "$QA/snapshot-tag"; printf '%s\n' "$@" > "$QA/tool-paths"
+if [ "$TREE" = "$(git rev-parse "$BASE^{tree}")" ]; then
+  KIND=head; git tag "$TAG" "$BASE"          # nothing uncommitted in the tool paths: tag HEAD itself
+else
+  KIND=captured; git tag "$TAG" "$(git commit-tree "$TREE" -p "$BASE" -m 'QA snapshot: files as running')"
+fi
+echo "$TAG" > "$QA/snapshot-tag"; printf '%s\n' "$@" > "$QA/tool-paths"; echo "$KIND" > "$QA/snapshot-kind"
 echo "snapshot $TAG (parent $BASE). Uncommitted tool files captured:"
 git diff --name-status "$BASE" "$TAG" | sed 's/^/  /'

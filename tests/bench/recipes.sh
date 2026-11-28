@@ -65,6 +65,12 @@ case_snapshot_refuses_hidden_edits() {   # skip-worktree edits don't show in sta
   mklive s7; git update-index --skip-worktree tools/other.sh; echo hidden > tools/other.sh
   ! snap && [ -z "$(git tag -l 'qa-snapshot*')" ]
 }
+case_snapshot_clean_tool_paths_tags_head() {  # real run: a clean tree got an empty extra commit
+  mklive s10; git add -A tools "my dir"; git commit -qm "tool committed"; H=$(git rev-parse HEAD)
+  snap && [ "$(git rev-parse "$(TAG)^{commit}")" = "$H" ] \
+    && git worktree add -q "$Q/wt" -b qa "$H" && echo fixed > "$Q/wt/tools/run.sh" && git -C "$Q/wt" commit -qam fix \
+    && deploy && [ "$(git rev-list --count "$H..HEAD")" = 1 ]   # only the QA commit lands, no snapshot commit
+}
 case_snapshot_handles_non_ascii_name() { # F3b
   mklive s8; echo u > "tools/café.sh"; snap && [ "$(git show "$(TAG):tools/café.sh")" = u ]
 }
