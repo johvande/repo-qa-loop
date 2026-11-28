@@ -82,8 +82,8 @@ fix. Deploy per step 5 or leave it pending; offer the full loop after.
     ask before extracting customer data. Read diffs, not only numbers. None: say the bench is synthetic.
   - **A runner** for any copy (baseline or branch) on the same cases, writing `results.json` to a
     given path (real-data results under `~/.cache/<repo>-qa/`).
-- Run and save the baseline. Draft the bar in `BAR.md` (e.g. no crashes, known failures fixed on real
-  data, error metric under X, runtime not worse) and get the user's OK on it before the first fix.
+- Run and save the baseline. Draft the bar in `BAR.md` (e.g. no crashes, error metric under X,
+  runtime not worse) and get the user's OK on it before the first fix.
 
 ## 2. Fix loop: one behavior per cycle
 
@@ -116,7 +116,7 @@ to or run anything there, the worktree to work in, and the isolated config, data
   `pr-review-toolkit:silent-failure-hunter`, plus the
   `security-review` skill. Reproduce each finding as a red test, then fix; if it doesn't
   reproduce, say why.
-- Tuning sweeps on their own copies, reporting a table and a recommendation.
+- Tuning sweeps on their own copies, with a table and recommendation.
 
 ## 4. Before declaring done
 
@@ -130,14 +130,14 @@ REQUIRED SUB-SKILL: superpowers:verification-before-completion.
 
 ## 5. Deploy: only with consent, when idle, reversibly
 
-- **Consent:** invoking this skill is not deploy consent, nor is general trust. Deploy only after the user says yes having seen the bar result,
-  migrations, pre-deploy commit and rollback command. If live tooling pushes, say the deploy is a
-  push; that yes then covers the push too.
+- **Consent:** invoking this skill is not deploy consent, nor is general trust. Deploy only after the
+  user says yes having seen the bar result, migrations, pre-deploy commit, rollback command and the
+  post-deploy watch. If live tooling pushes, say the deploy is a push; that yes covers it too.
 - **Only when `BAR.md` is met.** Otherwise report the misses and options. Only the user changes the
   bar, as a dated note under the original criteria.
 - **Window by install type.** Periodic job: right after a run (durations from logs), or pause the
   scheduler if the gap is tighter than deploy plus tests. Always-on service: a
-  low-traffic window; ask before restarting, health-check after. Auto-reloading folder (bind mount,
+  low-traffic window; ask before restarting. Auto-reloading folder (bind mount,
   watcher): the fast-forward is the deploy, so run suite and bench before it. Re-check locks and
   processes right before; never delete a lock or kill a job.
 - **Fast-forward the live branch with the script**, from the live folder, after the user paused any
@@ -148,10 +148,11 @@ REQUIRED SUB-SKILL: superpowers:verification-before-completion.
   2. Exit 3 (live branch moved): run the printed rebase in the worktree, re-run the suite, `--check`
      again. Any other refusal: stop and report it.
   3. After the yes, run it without `--check`, then the full suite from the live folder (isolated).
+     Watch the next live run (log, exit code, output); if it fails, roll back at once and report.
      Before an auto-committer resumes, `git status --porcelain --ignored` must match the pre-deploy
      listing, or test output gets committed and pushed.
-- **Rollback:** `bash "$SK/scripts/rollback.sh" ~/.cache/<repo>-qa`. It keeps later commits and refuses on
-  conflicts, leaving the live folder untouched.
+- **Rollback:** `bash "$SK/scripts/rollback.sh" ~/.cache/<repo>-qa`. It keeps later commits; on conflict it
+  refuses, live folder untouched.
 - Live DB schema or index changes need their own plan, yes and reverse migration.
 - Live config changes get a dated backup in the QA dir.
 - Pushing, PRs, re-processing historical data and external services need their own yes; offer them
@@ -173,5 +174,5 @@ REQUIRED SUB-SKILL: superpowers:verification-before-completion.
 ## Report
 
 Plain, short, no private data quoted: what was wrong (evidence), what changed,
-before/after numbers, what was deployed with the pre-deploy commit and rollback command, decisions
+before/after numbers, what was deployed, pre-deploy commit and rollback, decisions
 only the user can make, what's next.
