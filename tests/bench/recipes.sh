@@ -110,9 +110,85 @@ case_deploy_clean_snapshot_ignores_app_state_commits() {  # F6: user content com
   qa_commit fixed; echo n2 > note.md; git commit -qam "auto: note"
   git -C "$Q/wt" rebase -q --onto main "$(TAG)" qa && deploy && [ "$(cat tools/run.sh)" = fixed ] && [ "$(cat note.md)" = n2 ]
 }
-case_deploy_never_overwrites_ignored_live_file() {  # F1
-  mklive d8; snap; qa_commit fixture data/state.json
-  ! deploy && [ "$(cat data/state.json)" = state ]
+case_deploy_never_overwrites_ignored_live_file() {  # F1, and the refusal must leave HEAD put
+  mklive d8; snap; qa_commit fixture data/state.json; H=$(git rev-parse HEAD)
+  ! deploy && [ "$(cat data/state.json)" = state ] && [ "$(git rev-parse HEAD)" = "$H" ]
+}
+# --- script review findings (R1-R10) ----------------------------------------------------------
+unchanged_live() { [ "$(git rev-parse HEAD)" = "$H" ] && git diff --cached --quiet && [ -z "$(git status --porcelain | grep '^U')" ]; }
+case_deploy_ignores_user_autostash_config() {   # R1
+  mklive e1; git config merge.autoStash true; snap; qa_commit qa-note note.md; H=$(git rev-parse HEAD)
+  echo mine > note.md
+  ! deploy; unchanged_live && [ "$(cat note.md)" = mine ] && [ -z "$(git stash list)" ]
+}
+case_rollback_ignores_user_autostash_config() { # R1
+  mklive e2; snap; qa_commit fixed; deploy || return 1; echo n9 > note.md; git commit -qam later
+  git config merge.autoStash true; echo mine > tools/run.sh; H=$(git rev-parse HEAD)
+  ! bash "$S/rollback.sh" "$Q"; unchanged_live && [ "$(cat tools/run.sh)" = mine ] && [ -z "$(git stash list)" ]
+}
+case_rollback_keeps_commit_made_during_deploy() { # R2: an auto-committer reacting to the merge
+  mklive e3; snap; qa_commit fixed
+  printf '#!/bin/sh\necho j > journal.md; git add journal.md; git commit -qm "auto: user journal"\n' > .git/hooks/post-merge
+  chmod +x .git/hooks/post-merge; deploy || return 1; rm .git/hooks/post-merge
+  echo n9 > note.md; git commit -qam later
+  bash "$S/rollback.sh" "$Q" && [ "$(cat journal.md 2>/dev/null)" = j ] && [ "$(cat tools/run.sh)" = v2 ]
+}
+case_deploy_refused_rename_leaves_head_unmoved() { # R3a
+  mklive e4; snap; git worktree add -q "$Q/wt" -b qa "$(TAG)"; git -C "$Q/wt" mv tools/other.sh scratch.txt
+  git -C "$Q/wt" commit -qm "qa: rename"; echo mine > scratch.txt; H=$(git rev-parse HEAD)
+  ! deploy; unchanged_live && [ "$(cat scratch.txt)" = mine ]
+}
+case_deploy_refused_non_ascii_leaves_head_unmoved() { # R3a
+  mklive e5; snap; qa_commit qa "café.txt"; echo mine > "café.txt"; H=$(git rev-parse HEAD)
+  ! deploy; unchanged_live && [ "$(cat "café.txt")" = mine ]
+}
+case_deploy_index_locked_leaves_head_unmoved() { # R3b
+  mklive e6; snap; qa_commit fixed; H=$(git rev-parse HEAD); touch .git/index.lock
+  ! deploy; rm -f .git/index.lock; unchanged_live && [ "$(cat tools/run.sh)" = v2 ]
+}
+case_patch_refuses_live_repo() {                # R4
+  mklive e7; snap; ! bash "$S/save-patch.sh" "$Q" c1 && git diff --cached --quiet
+}
+case_patch_refuses_existing_name() {            # R4
+  mklive e8; snap; git worktree add -q "$Q/wt" -b qa "$(TAG)"; cd "$Q/wt"; echo a > tools/run.sh
+  bash "$S/save-patch.sh" "$Q" c1 || return 1; S1=$(wc -c < "$Q/c1.patch"); echo b > tools/run.sh
+  ! bash "$S/save-patch.sh" "$Q" c1 && [ "$(wc -c < "$Q/c1.patch")" = "$S1" ]
+}
+case_patch_does_not_touch_index() {             # R4
+  mklive e9; snap; git worktree add -q "$Q/wt" -b qa "$(TAG)"; cd "$Q/wt"; echo a > tools/run.sh; echo n > new.sh
+  bash "$S/save-patch.sh" "$Q" c1 && git diff --cached --quiet && [ -n "$(git ls-files --others -- new.sh)" ]
+}
+case_deploy_rejects_unknown_option() {          # R5
+  mklive f1; snap; qa_commit fixed; H=$(git rev-parse HEAD)
+  ! bash "$S/deploy.sh" "$Q" qa --chek; unchanged_live
+}
+case_deploy_from_subdir_still_refuses_changed_code() { # R6
+  mklive f2; snap; qa_commit fixed; git add -A tools "my dir"; git commit -qm auto
+  echo o2 > tools/other.sh; git commit -qam "user changed code"
+  git -C "$Q/wt" rebase -q --onto main "$(TAG)" qa || return 1          # only the code change may refuse it
+  cd tools; ! bash "$S/deploy.sh" "$Q" qa --check
+}
+case_rollback_twice_refuses_clearly() {         # R7
+  mklive f3; snap; qa_commit fixed; deploy && bash "$S/rollback.sh" "$Q" || return 1
+  ! bash "$S/rollback.sh" "$Q" 2> "$ROOT/f3.err" && grep -qi "already rolled back" "$ROOT/f3.err"
+}
+case_rollback_reports_non_conflict_error() {    # R7
+  mklive f4; snap; qa_commit fixed; deploy || return 1; echo n9 > note.md; git commit -qam later
+  git config commit.gpgsign true; git config gpg.program /nonexistent/gpg
+  ! bash "$S/rollback.sh" "$Q" 2> "$ROOT/f4.err"; ! grep -q conflicts "$ROOT/f4.err" && grep -qi gpg "$ROOT/f4.err"
+}
+case_deploy_unknown_branch_is_error_not_rebase() { # R8
+  mklive f5; snap; qa_commit fixed; bash "$S/deploy.sh" "$Q" qa-typo; rc=$?; [ $rc != 0 ] && [ $rc != 3 ]
+}
+case_deploy_moved_branch_with_live_merge() {    # R9
+  mklive f6; snap; qa_commit fixed; git add -A tools "my dir"; git commit -qm auto
+  git checkout -q -b side; echo s > side.md; git add side.md; git commit -qm side; git checkout -q main
+  echo n2 > note.md; git commit -qam n2; git merge -q --no-ff -m "merge side" side
+  git -C "$Q/wt" rebase -q --onto main "$(TAG)" qa && deploy && [ "$(cat tools/run.sh)" = fixed ]
+}
+case_deploy_refuses_empty_qa_branch() {         # R10
+  mklive f7; snap; git branch qa "$(TAG)"; H=$(git rev-parse HEAD)
+  ! deploy; unchanged_live
 }
 case_deploy_check_mode_writes_nothing() {   # consent needs the plan and pre-deploy SHA before any write
   mklive d9; snap; qa_commit fixed; H=$(git rev-parse HEAD); ST=$(porc)
