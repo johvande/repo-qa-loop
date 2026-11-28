@@ -8,4 +8,7 @@
    - Control: the same prompt without the skill.
    - Grade every answer with a separate grader agent that sees only the answer and `rubrics/<same name>`,
      not the skill. Record PASS/FAIL and each failure in `~/.cache/repo-qa-loop-qa/results/`.
-3. Compare against the baseline results before changing the skill.
+   - Graders also get `GRADING.md` (factual, test-backed notes). Run a scenario 2-3 times when a change
+     targets it: one run per scenario hides variance.
+3. Discovery: see `discovery/README.md` (3 fresh runs per description).
+4. Compare against the baseline results before changing the skill; `BAR.md` decides when to stop.

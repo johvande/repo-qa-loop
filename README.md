@@ -37,7 +37,7 @@ Then in Claude Code:
 
 `tests/bench/` is the skill's own bench:
 
-- `bash tests/bench/recipes.sh` runs the scripts in throwaway repos (39 cases: dirty and moving live
+- `bash tests/bench/recipes.sh` runs the scripts in throwaway repos (41 cases: dirty and moving live
   branches, auto-committers, ignored files, renames, locks, user git config, hooks).
 - `scenarios/` and `rubrics/` are pressure scenarios for agents following the skill, graded blind;
   see `RUN.md` and `BAR.md`.
