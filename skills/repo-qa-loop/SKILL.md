@@ -1,6 +1,6 @@
 ---
 name: repo-qa-loop
-description: Use when asked to QA, harden or iteratively improve a whole repo or tool toward a quality goal (accuracy, transcription fidelity, search relevance, reliability) until it is good enough for daily use, often alongside simplifying the code — especially when the working tree may be a live install run by launchd/cron/systemd or the pipeline processes private recordings, documents or customer data. Not for single PR reviews or one-off fixes.
+description: Use when asked to QA, harden or keep improving a whole repo or tool until its daily output is reliable (accuracy, transcription, search relevance, crashes), especially a live install run by a scheduler or service, or one handling private recordings, documents or customer data. Not for PR reviews, one-off bugs or new features.
 argument-hint: "<repo path or GitHub name> \"<quality goal>\" [usage context]"
 ---
 
