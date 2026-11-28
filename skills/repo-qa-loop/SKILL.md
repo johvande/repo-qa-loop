@@ -17,13 +17,13 @@ review, and stop at a written "good enough for daily use" bar.
 | **Quality goal** | From the arguments or request. If not given, ask. Never infer it: it defines the bench and the bar. |
 | **Usage context** | Who relies on it and what bad output looks like: infer it in step 0, state it, ask only if you can't. |
 
-Orient read-only first, then ask everything in one plain message.
+Orient read-only, then ask everything in one plain message.
 
 **Urgent (output needed within hours)?** Drop scope, never safeguards: all of step 0, a mini baseline
-on 2–3 copies of today's inputs, one red-test fix for the most likely cause, and hand the user the
-output generated from copies, with full paths. If the live job keeps producing bad output,
+on 2–3 copies of today's inputs, one red-test fix for the most likely cause, and hand the user
+output generated from copies, with paths. If the live job keeps producing bad output,
 ask whether to pause it. A deploy still needs a bar: write a one-line `BAR.md` for the
-fix. Deploy per step 5 or leave it pending; offer the full loop after.
+fix. Deploy per step 5 or leave it pending.
 
 ## 0. Orient, and protect what is live (before any edit)
 
@@ -109,8 +109,8 @@ REQUIRED SUB-SKILLS: superpowers:systematic-debugging, then superpowers:test-dri
 ## 3. Agents for independent work
 
 Per superpowers:dispatching-parallel-agents: give agents code and context, not your conclusions or
-private data they don't need. Every brief states the live path and that the agent may not write
-to or run anything there, the worktree to work in, and the isolated config, data and credentials.
+private data they don't need. Every brief states the live path (no writes or runs there), the
+worktree, and the isolated config, data and credentials.
 
 - Review `git diff <snapshot tag>..HEAD` with `pr-review-toolkit:code-reviewer` and
   `pr-review-toolkit:silent-failure-hunter`, plus the
@@ -122,7 +122,7 @@ to or run anything there, the worktree to work in, and the isolated config, data
 
 REQUIRED SUB-SKILL: superpowers:verification-before-completion.
 
-- Re-run the worst historical case; a regression there outweighs every other gain.
+- Re-run the worst historical case; a regression there outweighs any gain.
 - Check every entry point (scripts, apps, schedulers) against new assumptions.
 - Before/after table vs baseline.
 - Update CHANGELOG and config example if they exist; list the live install's migrations (config,
@@ -138,8 +138,10 @@ REQUIRED SUB-SKILL: superpowers:verification-before-completion.
 - **Window by install type.** Periodic job: right after a run (durations from logs), or pause the
   scheduler if the gap is tighter than deploy plus tests. Always-on service: a
   low-traffic window; ask before restarting. Auto-reloading folder (bind mount,
-  watcher): the fast-forward is the deploy, so run suite and bench before it. Re-check locks and
-  processes right before; never delete a lock or kill a job.
+  watcher): the fast-forward is the deploy, so run suite and bench before it. Right before any live
+  write, re-check locks, processes, scheduler jobs, installed files and QA-dir times; anything new
+  means someone else is acting: stop and ask who owns the deploy.
+  Never delete a lock or kill a job.
 - **Fast-forward the live branch with the script**, from the live folder, after the user paused any
   auto-committer (its settings are often tracked files in the live folder):
   1. Before asking: `bash "$SK/scripts/deploy.sh" ~/.cache/<repo>-qa <qa-branch> --check` prints the
@@ -151,9 +153,12 @@ REQUIRED SUB-SKILL: superpowers:verification-before-completion.
      Watch the next live run (log, exit code, output); if it fails, roll back at once and report.
      Before an auto-committer resumes, `git status --porcelain --ignored` must match the pre-deploy
      listing, or test output gets committed and pushed.
-- **Rollback:** `bash "$SK/scripts/rollback.sh" ~/.cache/<repo>-qa`. It keeps later commits; on conflict it
-  refuses, live folder untouched.
-- Live DB schema or index changes need their own plan, yes and reverse migration.
+- **Installed by copy** (an installer copies it out of the repo): back up the installed copy,
+  fast-forward first, then run the installer from the live folder, never the worktree.
+- **Rollback:** `bash "$SK/scripts/rollback.sh" ~/.cache/<repo>-qa` (keeps later commits; refuses on
+  conflict), then re-run any installer; if the install failed partway, restore the installed-copy
+  backup instead.
+- Live DB schema changes need their own plan, yes and reverse migration.
 - Live config changes get a dated backup in the QA dir.
 - Pushing, PRs, re-processing historical data and external services need their own yes; offer them
   as next steps (never superpowers:finishing-a-development-branch's local merge onto the live branch).
@@ -168,8 +173,6 @@ REQUIRED SUB-SKILL: superpowers:verification-before-completion.
 | "Behavior is unchanged, the default is the same" | A claim: show the test or bench output, or call it unverified |
 | "Their uncommitted edits look clean, they can ship with mine" | Someone else's uncommitted work is their call: list it separately and ask |
 | "The worktree run is isolated" | Only repo files. Check config, data, locks, credentials; dry-run |
-| "Just `--no-verify`, the hook fails on a file I didn't touch" | Save the patch, stop, ask |
-| "I'll write the test after the fix" | Throw the fix away; red test with hand-derived expectations first |
 
 ## Report
 
