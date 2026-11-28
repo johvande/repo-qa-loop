@@ -32,7 +32,7 @@ snap() { bash "$S/snapshot.sh" "$Q" tools "my dir"; }
 TAG() { cat "$Q/snapshot-tag"; }
 qa_commit() { # qa_commit TEXT [FILE]: one QA commit in a worktree outside the live folder
   [ -d "$Q/wt" ] || git worktree add -q "$Q/wt" -b qa "$(TAG)"
-  echo "$1" > "$Q/wt/${2:-tools/run.sh}"; git -C "$Q/wt" add -A -f -- "${2:-tools/run.sh}"; git -C "$Q/wt" commit -qm "qa: $1"
+  mkdir -p "$(dirname "$Q/wt/${2:-tools/run.sh}")"; echo "$1" > "$Q/wt/${2:-tools/run.sh}"; git -C "$Q/wt" add -A -f -- "${2:-tools/run.sh}"; git -C "$Q/wt" commit -qm "qa: $1"
 }
 deploy() { bash "$S/deploy.sh" "$Q" qa; }
 porc() { git --no-optional-locks status --porcelain --ignored | sort; }

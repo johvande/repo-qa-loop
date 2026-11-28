@@ -1,3 +1,7 @@
 #!/usr/bin/env bash
-# v0: literal copy of the SKILL.md hook-patch line. Usage (in the QA worktree): save-patch.sh QA_DIR NAME
-git add -A && git diff --cached --binary > "$1/$2.patch"
+# Save all work in the current worktree (staged, unstaged, untracked) as a patch, when a hook blocks a commit.
+# Usage, from the QA worktree:  bash save-patch.sh QA_DIR NAME
+set -eu
+mkdir -p "$1"; git add -A
+git diff-index --cached -p --binary --no-color --no-ext-diff --no-textconv HEAD > "$1/$2.patch"
+echo "saved $1/$2.patch"
