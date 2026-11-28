@@ -50,16 +50,23 @@ echo "commits to deploy:"; git log --oneline "$PRE..$QBSHA" | sed 's/^/  /'
 echo "files:"; git diff --stat "$PRE" "$QBSHA" | sed 's/^/  /'
 echo "rollback: bash $(cd "$(dirname "$0")" && pwd)/rollback.sh $QA"
 [ "$MODE" = --check ] && exit 0
-undo() { git update-ref -m "qa deploy: undo" "refs/heads/$LIVE" "$TIP" "$SNAP" 2>/dev/null; git reset -q "$TIP" 2>/dev/null; rm -f "$QA/pre-deploy" "$QA/deployed-ids" "$QA/deployed-tip" "$QA/live-branch"; }
+clear_state() { rm -f "$QA/pre-deploy" "$QA/deployed-ids" "$QA/deployed-tip" "$QA/live-branch"; }
+undo() { # put the live branch and index back on TIP; loud if that fails
+  git update-ref -m "qa deploy: undo" "refs/heads/$LIVE" "$TIP" "$SNAP" && git reset -q "$TIP" \
+    && [ "$(git rev-parse HEAD)" = "$TIP" ] && { clear_state; return 0; }
+  echo "deploy: $LIVE was NOT restored. It is at $(git rev-parse HEAD); restore it with:" >&2
+  echo "  git -C $TOP update-ref refs/heads/$LIVE $TIP && git -C $TOP reset -q $TIP" >&2
+  return 1
+}
 echo "$PRE" > "$QA/pre-deploy"; git rev-list "$PRE..$QBSHA" > "$QA/deployed-ids"
 echo "$QBSHA" > "$QA/deployed-tip"; echo "$LIVE" > "$QA/live-branch"; rm -f "$QA/rolled-back"
 if [ "$TIP" = "$BASE" ]; then
-  git update-ref -m "qa deploy: snapshot" "refs/heads/$LIVE" "$SNAP" "$TIP" || { rm -f "$QA/pre-deploy" "$QA/deployed-ids" "$QA/deployed-tip" "$QA/live-branch"; die "the live branch moved during deploy; nothing changed"; }
-  git reset -q || { undo; die "could not update the live index; restored $LIVE to $TIP"; }
+  git update-ref -m "qa deploy: snapshot" "refs/heads/$LIVE" "$SNAP" "$TIP" || { clear_state; die "the live branch moved during deploy; nothing changed"; }
+  git reset -q || { undo || exit 1; die "could not update the live index; restored $LIVE to $TIP"; }
 fi
 if ! git -c merge.autoStash=false merge -q --ff-only --no-overwrite-ignore "$QBSHA"; then
-  if [ "$TIP" = "$BASE" ]; then undo; else rm -f "$QA/pre-deploy" "$QA/deployed-ids" "$QA/deployed-tip" "$QA/live-branch"; fi
-  die "fast-forward refused; $LIVE restored to $TIP"
+  if [ "$TIP" = "$BASE" ]; then undo || exit 1; else clear_state; fi
+  die "fast-forward refused; $LIVE is at $TIP as before"
 fi
 x=$($G status --porcelain) || true; ! printf '%s\n' "$x" | grep -q '^U' || die "UNMERGED FILES IN THE LIVE FOLDER after deploy; run rollback.sh now"
 echo "deployed $LIVE to $(git rev-parse --short HEAD)"

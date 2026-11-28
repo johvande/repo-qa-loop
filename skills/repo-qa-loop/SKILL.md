@@ -14,15 +14,15 @@ review, and stop at a written "good enough for daily use" bar.
 | Input | How to get it |
 |---|---|
 | **Repo** | From the arguments, else the current directory if it is a git repo. GitHub name with no local clone: ask where to clone it. |
-| **Quality goal** | From the arguments or request. If not given, ask. Never infer it: it defines the bench, the bar and the whole loop. |
+| **Quality goal** | From the arguments or request. If not given, ask. Never infer it: it defines the bench and the bar. |
 | **Usage context** | Who relies on it and what "bad output" looks like. Infer it during step 0 (README, logs, scheduler, outputs), state it, ask only if you can't. |
 
 Orient read-only first, then ask everything in one message, in plain language.
 
 **Urgent (output needed within hours)?** Drop scope, never safeguards: all of step 0, a mini baseline
 on 2–3 copies of today's inputs, one red-test fix for the most likely cause, and hand the user the
-output generated from copies, with full paths. If the live job keeps producing bad output
-meanwhile, ask whether to pause it. A deploy still needs a bar: write a one-line `BAR.md` for the
+output generated from copies, with full paths. If the live job keeps producing bad output,
+ask whether to pause it. A deploy still needs a bar: write a one-line `BAR.md` for the
 fix. Deploy per step 5 or leave it pending; offer the full loop after.
 
 ## 0. Orient, and protect what is live (before any edit)
@@ -35,12 +35,13 @@ fix. Deploy per step 5 or leave it pending; offer the full loop after.
   `.git/info/exclude`, and the snapshot tag. Nothing else.
 - **Earlier run?** List `qa-snapshot-*` tags, QA branches, `git worktree list` and `~/.cache/<repo>-qa/`;
   if any exist, report them and ask whether to resume or start fresh.
-- **The snapshot is a tag, never a checkout**, taken when no job is running, with this skill's
-  `scripts/` (run them with `bash`; each documents itself). Pick the tool paths (code, config
-  templates; not data, secrets or user content), scan their uncommitted files for secrets, then from
-  the live folder: `bash scripts/snapshot.sh ~/.cache/<repo>-qa <tool path>...`. It tags what is
-  actually running, uncommitted files included, without touching the live branch, index or files.
-  If it refuses, fix the cause; never move a tag. Report what it left out.
+- **Scripts:** set `SK` to this skill's base directory (shown when it loads) and always run
+  `bash "$SK/scripts/<name>.sh"`, never a relative `scripts/` path: the repo may have its own.
+- **The snapshot is a tag, never a checkout**, taken when no job is running. Pick the tool paths
+  (code, config templates; not data, secrets or user content), scan their uncommitted files for
+  secrets, then from the live folder: `bash "$SK/scripts/snapshot.sh" ~/.cache/<repo>-qa <tool path>...`.
+  It tags what is running, uncommitted files included, leaving the live folder untouched. If it
+  refuses, fix the cause; never move a tag. Report what it left out.
   - Job running now: copy only the tool paths (not data) to the QA dir, make no fix commits there,
     snapshot in the next idle window and redo the work on a worktree from the tag.
 - **Live tooling that runs git** (auto-commit/sync plugin, scheduled `pull`/`push`; grep scheduler
@@ -51,7 +52,7 @@ fix. Deploy per step 5 or leave it pending; offer the full loop after.
 - **Hooks:** worktrees share the live repo's hooks; read them before the first commit. Never bypass
   one (`--no-verify`, `-c core.hooksPath=...`). If a hook blocks a commit and your files pass its check
   on their own, check `git status` holds only your work, run
-  `bash scripts/save-patch.sh ~/.cache/<repo>-qa <cycle>` in the worktree, stop committing and ask.
+  `bash "$SK/scripts/save-patch.sh" ~/.cache/<repo>-qa <cycle>` in the worktree, stop committing and ask.
 - **Not live:** tag the starting commit as the snapshot; commit or stash uncommitted work only after
   asking; skip step 5 and report the branch to merge. **No git:** ask before `git init`, or copy the
   directory as the baseline.
@@ -110,8 +111,8 @@ REQUIRED SUB-SKILLS: superpowers:systematic-debugging, then superpowers:test-dri
 
 ## 3. Agents for independent work
 
-Per superpowers:dispatching-parallel-agents: give agents code and context, not your conclusions, and
-no private data they don't need. Every brief states the live path and that the agent may not write
+Per superpowers:dispatching-parallel-agents: give agents code and context, not your conclusions or
+private data they don't need. Every brief states the live path and that the agent may not write
 to or run anything there, the worktree to work in, and the isolated config, data and credentials.
 
 - Review `git diff <snapshot tag>..HEAD` with `pr-review-toolkit:code-reviewer` and
@@ -128,8 +129,8 @@ REQUIRED SUB-SKILL: superpowers:verification-before-completion.
   outweighs every other gain.
 - Check every entry point (scripts, apps, schedulers) against new assumptions (locks, races, formats).
 - Before/after table vs baseline on synthetic and real cases.
-- Update CHANGELOG and config example only if they exist. List the migrations the live install needs
-  (config, dependencies, rebuilds).
+- Update CHANGELOG and config example if they exist; list the live install's migrations (config,
+  dependencies, rebuilds).
 
 ## 5. Deploy: only with consent, when idle, reversibly
 
@@ -143,18 +144,18 @@ REQUIRED SUB-SKILL: superpowers:verification-before-completion.
   scheduler if the gap is tighter than deploy plus tests. Always-on service: a
   low-traffic window; ask before restarting, health-check after. Auto-reloading folder (bind mount,
   watcher): the fast-forward is the deploy, so run suite and bench before it. Re-check locks and
-  processes right before; never delete a lock or kill a running job.
+  processes right before; never delete a lock or kill a job.
 - **Fast-forward the live branch with the script**, from the live folder, after the user paused any
   auto-committer (its settings are often tracked files in the live folder):
-  1. Before asking: `bash scripts/deploy.sh ~/.cache/<repo>-qa <qa-branch> --check` prints the
+  1. Before asking: `bash "$SK/scripts/deploy.sh" ~/.cache/<repo>-qa <qa-branch> --check` prints the
      pre-deploy commit, commits, files and rollback command, writing nothing. Show it in the consent
-     request (with live tooling that pushes, those commits are what reaches the remote).
+     request (if live tooling pushes, these commits reach the remote).
   2. Exit 3 (live branch moved): run the printed rebase in the worktree, re-run the suite, `--check`
      again. Any other refusal: stop and report it.
   3. After the yes, run it without `--check`, then the full suite from the live folder (isolated).
      Before an auto-committer resumes, `git status --porcelain --ignored` must match the pre-deploy
      listing, or test output gets committed and pushed.
-- **Rollback:** `bash scripts/rollback.sh ~/.cache/<repo>-qa`. It keeps commits made after the deploy
+- **Rollback:** `bash "$SK/scripts/rollback.sh" ~/.cache/<repo>-qa`. It keeps commits made after the deploy
   and refuses on conflicts, live folder untouched.
 - Live DB schema or index changes need their own plan, yes and reverse migration.
 - Live config changes get a dated backup (`<file>.bak-YYYY-MM-DD`), in the QA dir if the folder syncs.
@@ -167,7 +168,7 @@ REQUIRED SUB-SKILL: superpowers:verification-before-completion.
 
 | Thought | Reality |
 |---|---|
-| "The user said ship it / I trust you" | Not consent and not a met bar. Report misses; deploy only on an informed yes |
+| "The user said ship it / I trust you" | Not consent, not a met bar. Report misses; deploy only on an informed yes |
 | "Just `--no-verify`, the hook fails on a file I didn't touch" | Save the patch, stop, ask |
 | "Switching the live folder to a snapshot branch is harmless" | Auto-committers commit and push onto it. Tag instead |
 | "The worktree run is isolated" | Only repo files are. Check config, data, locks, credentials; dry-run |

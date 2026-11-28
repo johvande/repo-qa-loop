@@ -213,6 +213,18 @@ case_rollback_conflict_leaves_live_clean() {  # F5: no conflict markers or half 
     && [ -z "$(git status --porcelain --untracked-files=no)" ]
 }
 
+# --- SKILL.md must call the bundled scripts by the skill's own directory ----------------------
+case_skill_never_calls_scripts_by_relative_path() {  # from the live folder, scripts/deploy.sh may be the repo's own
+  ! grep -nE 'bash +"?scripts/' "$S/../SKILL.md" && grep -q '\$SK/scripts/deploy.sh' "$S/../SKILL.md"
+}
+case_deploy_undo_failure_is_loud() {   # if the merge and then the undo both fail, say so; never claim "restored"
+  mklive g1; snap; qa_commit fixed; REAL=$(command -v git); mkdir -p "$ROOT/g1/bin"
+  printf '#!/bin/sh\ncase "$*" in *--ff-only*|*"qa deploy: undo"*) exit 1;; esac\nexec "%s" "$@"\n' "$REAL" > "$ROOT/g1/bin/git"
+  chmod +x "$ROOT/g1/bin/git"
+  ! PATH="$ROOT/g1/bin:$PATH" bash "$S/deploy.sh" "$Q" qa 2> "$ROOT/g1.err" \
+    && grep -q "NOT restored" "$ROOT/g1.err" && ! grep -q "restored main to" "$ROOT/g1.err"
+}
+
 # --- hook patch -------------------------------------------------------------------------------
 case_patch_keeps_untracked_work() {
   mklive h1; snap; git worktree add -q "$Q/wt" -b qa "$(TAG)"; cd "$Q/wt"; echo fixed > tools/run.sh; echo t > new_test.sh
