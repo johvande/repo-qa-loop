@@ -34,7 +34,7 @@ fix. Deploy per step 5 or leave it pending; offer the full loop after.
   Allowed there before step 5: read-only commands, `git worktree add` (to a path outside it),
   `.git/info/exclude`, and the snapshot tag. Nothing else.
 - **Earlier run?** List `qa-snapshot-*` tags, QA branches, `git worktree list` and `~/.cache/<repo>-qa/`;
-  if any exist, report them and ask whether to resume or start fresh.
+  if any exist, ask: resume or start fresh?
 - **Scripts:** set `SK` to this skill's base directory (shown when it loads) and always run
   `bash "$SK/scripts/<name>.sh"`, never a relative `scripts/` path: the repo may have its own.
 - **The snapshot is a tag, never a checkout**, taken when no job is running. Pick the tool paths
@@ -65,8 +65,9 @@ fix. Deploy per step 5 or leave it pending; offer the full loop after.
   and credentials it resolves to (env vars, `~/.config`, hard-coded paths) and point them at scratch
   copies, with uploads, notifications and external writes off (containers: their own compose project
   name and ports). Dry-run and confirm nothing under the live data dir changed and no live lock was
-  taken. Same for step 5's live test run. On the live machine, run benches between live runs:
-  before each scheduled live run, stop yours unless it finishes first.
+  taken. Same for step 5's live test run. On the live machine, run beside the live job only if
+  your peak plus its peak for the input it may get meanwhile fits memory and GPU; re-check before
+  each scheduled live run and stop yours if it no longer fits. Otherwise run between live runs.
 - Never move, delete or overwrite user data; feed the pipeline copies. Private data stays local: never
   in reports, commits, test names or fixtures, the web, or agents that don't need it. The pipeline's own existing calls (e.g. its model API) on copies are
   fine; a new destination is not.
@@ -79,8 +80,8 @@ fix. Deploy per step 5 or leave it pending; offer the full loop after.
   - **Real-data excerpts** in `~/.cache/<repo>-qa/` (not the session scratchpad), each reproducing one observed failure, scored on proxy metrics (counts, coverage, loops, runtime).
     Strip or pseudonymize names, emails and other identifiers unless the failure depends on them, and
     ask before extracting customer data. Read diffs, not only numbers. None: say the bench is synthetic.
-  - **A runner** that runs any copy (baseline or branch) on the same cases and writes `results.json`
-    to a given path; real-data results always under `~/.cache/<repo>-qa/`.
+  - **A runner** for any copy (baseline or branch) on the same cases, writing `results.json` to a
+    given path (real-data results under `~/.cache/<repo>-qa/`).
 - Run and save the baseline. Draft the bar in `BAR.md` (e.g. no crashes, known failures fixed on real
   data, error metric under X, runtime not worse) and get the user's OK on it before the first fix.
 
@@ -123,7 +124,7 @@ REQUIRED SUB-SKILL: superpowers:verification-before-completion.
 
 - Re-run the worst historical case; a regression there outweighs every other gain.
 - Check every entry point (scripts, apps, schedulers) against new assumptions.
-- Before/after table vs baseline on synthetic and real cases.
+- Before/after table vs baseline.
 - Update CHANGELOG and config example if they exist; list the live install's migrations (config,
   dependencies, rebuilds).
 
@@ -165,7 +166,6 @@ REQUIRED SUB-SKILL: superpowers:verification-before-completion.
 | "It's only config / one file / read-only, not a deploy" | Anything that changes what the live install reads or runs is a deploy: step 5 |
 | "Behavior is unchanged, the default is the same" | A claim: show the test or bench output, or call it unverified |
 | "Their uncommitted edits look clean, they can ship with mine" | Someone else's uncommitted work is their call: list it separately and ask |
-| "The bench can run beside the live job" | A start-time check misses the next live run (step 0) |
 | "The worktree run is isolated" | Only repo files. Check config, data, locks, credentials; dry-run |
 | "Just `--no-verify`, the hook fails on a file I didn't touch" | Save the patch, stop, ask |
 | "I'll write the test after the fix" | Throw the fix away; red test with hand-derived expectations first |
