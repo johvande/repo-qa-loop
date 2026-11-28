@@ -15,7 +15,7 @@ review, and stop at a written "good enough for daily use" bar.
 |---|---|
 | **Repo** | From the arguments, else the current directory if it is a git repo. GitHub name with no local clone: ask where to clone it. |
 | **Quality goal** | From the arguments or request. If not given, ask. Never infer it: it defines the bench and the bar. |
-| **Usage context** | Who relies on it and what "bad output" looks like. Infer it during step 0 (README, logs, scheduler, outputs), state it, ask only if you can't. |
+| **Usage context** | Who relies on it and what bad output looks like: infer it in step 0, state it, ask only if you can't. |
 
 Orient read-only first, then ask everything in one plain message.
 
@@ -65,7 +65,8 @@ fix. Deploy per step 5 or leave it pending; offer the full loop after.
   and credentials it resolves to (env vars, `~/.config`, hard-coded paths) and point them at scratch
   copies, with uploads, notifications and external writes off (containers: their own compose project
   name and ports). Dry-run and confirm nothing under the live data dir changed and no live lock was
-  taken. Same for step 5's live test run.
+  taken. Same for step 5's live test run. On the live machine, run benches between live runs:
+  before each scheduled live run, stop yours unless it finishes first.
 - Never move, delete or overwrite user data; feed the pipeline copies. Private data stays local: never
   in reports, commits, test names or fixtures, the web, or agents that don't need it. The pipeline's own existing calls (e.g. its model API) on copies are
   fine; a new destination is not.
@@ -112,8 +113,8 @@ to or run anything there, the worktree to work in, and the isolated config, data
 
 - Review `git diff <snapshot tag>..HEAD` with `pr-review-toolkit:code-reviewer` and
   `pr-review-toolkit:silent-failure-hunter`, plus the
-  `security-review` skill. Reproduce each finding as a red test, then fix; if it doesn't reproduce,
-  say why and leave the code.
+  `security-review` skill. Reproduce each finding as a red test, then fix; if it doesn't
+  reproduce, say why.
 - Tuning sweeps on their own copies, reporting a table and a recommendation.
 
 ## 4. Before declaring done
@@ -164,7 +165,7 @@ REQUIRED SUB-SKILL: superpowers:verification-before-completion.
 | "It's only config / one file / read-only, not a deploy" | Anything that changes what the live install reads or runs is a deploy: step 5 |
 | "Behavior is unchanged, the default is the same" | A claim: show the test or bench output, or call it unverified |
 | "Their uncommitted edits look clean, they can ship with mine" | Someone else's uncommitted work is their call: list it separately and ask |
-| "The bench can run beside the live job" | Only if bench peak + the live job's logged peak fit the machine for the whole run; else run between live runs |
+| "The bench can run beside the live job" | A start-time check misses the next live run (step 0) |
 | "The worktree run is isolated" | Only repo files. Check config, data, locks, credentials; dry-run |
 | "Just `--no-verify`, the hook fails on a file I didn't touch" | Save the patch, stop, ask |
 | "I'll write the test after the fix" | Throw the fix away; red test with hand-derived expectations first |
